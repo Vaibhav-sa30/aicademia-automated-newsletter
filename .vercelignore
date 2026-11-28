@@ -1,0 +1,6 @@
+# Ignore the nested project from Vercel uploads
+ParkEase_V2_21F3002068/
+node_modules/
+dist/
+.env
+.vercel/

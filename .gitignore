@@ -1,0 +1,69 @@
+# Environments
+.venv/
+venv/
+env/
+aiengineer/
+mlops1/
+fellowenv/
+.biasdetectiontool/
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+# Node & Frontend
+node_modules/
+.next/
+dist/
+build/
+out/
+.parcel-cache/
+# Testing & caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+# Credentials & secrets
+.env
+.env.local
+.env.*
+!.env.example
+private_keys.*
+credentials.json
+secrets.json
+*.pem
+*.key
+*.p12
+*.pfx
+# Large data files
+*.npz
+*.zip
+*.tar.gz
+# System files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.bak
+# Logs
+logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+node_modules
+dist
+dist-ssr
+*.local
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.vercel
