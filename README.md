@@ -1,34 +1,66 @@
-# 🛸 Agicademia Papers
+# Agicademia Papers
 
-> **Agicademia's weekly briefing on AGI, NeuroSymbolic architectures, Ethics, and the future of sentient systems.**
+Agicademia Papers is a research-discovery and newsletter application for AI, AGI, responsible AI, AI safety, and adjacent fields.
 
-### 🔗 Live Newsletter
-Visit and Subscribe here: **[https://agicademia-newsletter.vercel.app](https://agicademia-newsletter.vercel.app)**
+**Live site:** https://agicademia-newsletter.vercel.app
 
----
+## How the automation works
 
-## 🚀 Overview
-Agicademia Papers is an automated, high-signal research newsletter platform. It uses a local-first AI pipeline to curate the most important breakthroughs in AI from across the internet, shortlisting them for a weekly "Dispatch."
+The pipeline is cloud-based. Your computer does not need to be on.
 
-## ✨ Key Features
-- **Local AI Curation**: Uses **Llama3** (via Ollama) to analyze, score, and summarize research.
-- **Multi-Source Discovery**: Automatically scrapes ArXiv, Hugging Face Daily Papers, OpenAI, and DeepMind.
-- **Signal Quality Gate**: Only research with a "Signal Strength" score of 7/10 or higher is selected.
-- **Automated Delivery**: A weekly cron job triggers the delivery of the top 10 items to subscribers.
-- **Minimalist Design**: A premium, high-tech landing page built for speed and focus.
+1. **Discovery and curation — GitHub Actions:** `.github/workflows/daily-curation.yml` runs daily at 03:00 UTC (08:30 IST), discovers items from the configured sources, asks Gemini Flash Lite to score and summarize them, and stores qualifying items as drafts in Supabase.
+2. **Newsletter delivery — Vercel Cron:** `/api/cron/newsletter` runs daily at 09:00 UTC (14:30 IST). It sends up to ten high-scoring items curated in the last seven days, then archives the edition and marks those items as published.
+3. **Website — Vercel:** serves the React/Vite subscription site and API routes.
+4. **Database — Supabase:** stores subscribers, research items, and sent editions.
 
-## 🛠️ Tech Stack
-- **Frontend**: React + Vite (Vanilla CSS for premium styling)
-- **Backend/Functions**: Vercel Serverless (Node.js)
-- **Database**: Supabase (PostgreSQL)
-- **AI Engine**: Local Llama3 (Ollama)
-- **Mailing**: Nodemailer (Gmail SMTP)
+A failed discovery source is isolated so it does not prevent other sources from being processed. Gemini failures are logged and the affected item is skipped; an API failure is never converted into a fake low score.
 
-## 🏗️ Project Structure
-- `scripts/curate.js`: The local discovery agent (run via Windows Task Scheduler).
-- `api/cron/newsletter.js`: The Vercel function that sends the weekly mail and archives it.
-- `src/App.jsx`: The minimalist landing page.
+## Required secrets
 
----
+### GitHub Actions repository secrets
 
-&copy; 2026 Agicademia Venture Studio. All rights reserved.
+Configure these under **GitHub → Settings → Secrets and variables → Actions → Repository secrets**:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `GOOGLE_API_KEY`
+
+These are used by the daily curation workflow. Never commit real credentials.
+
+### Vercel environment variables
+
+Configure these for the **Production** environment and redeploy:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SENDER_EMAIL`
+- `SENDER_PASSWORD`
+
+For Gmail SMTP, `SENDER_PASSWORD` must be a Google **App Password**, not your normal Google account password. See [SETUP.md](./SETUP.md).
+
+## Scheduling
+
+- Curation: 03:00 UTC daily (08:30 India Standard Time).
+- Newsletter: 09:00 UTC daily (14:30 India Standard Time).
+
+The newsletter deliberately skips delivery when there are no fresh draft items from the last seven days. This prevents a stale backlog from being sent as if it were current research. Older draft rows remain in Supabase and are not deleted.
+
+You can trigger curation manually from **GitHub → Actions → Daily research curation → Run workflow**.
+
+## Local development
+
+Local execution is optional. To run the site locally, use `npm install` and `npm run dev`. To run the curation script manually, provide the same three curation environment variables and run `node scripts/curate.js`.
+
+## Operational checks
+
+- GitHub Actions → Daily research curation: inspect the source counts and curation errors.
+- Vercel → Logs → Functions: inspect `/api/cron/newsletter`.
+- Supabase → Table Editor → `news_items`: inspect recent `created_at` values and draft/published status.
+
+## Stack
+
+- React + Vite
+- Vercel Serverless Functions and Cron
+- Supabase / PostgreSQL
+- Gemini Flash Lite for research curation
+- Nodemailer / Gmail SMTP for email delivery
