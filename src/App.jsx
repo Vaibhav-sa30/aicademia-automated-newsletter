@@ -85,9 +85,9 @@ function HomePage() {
   return (
     <div className="site-shell">
       <nav className="topbar">
-        <a className="wordmark" href="#top" aria-label="Agicademia Papers home">
+        <a className="wordmark" href="#top" aria-label="Safety Papers home">
           <span className="wordmark-symbol">a.</span>
-          <span>agicademia <i>papers</i></span>
+          <span>safety <i>papers</i></span>
         </a>
         <div className="topbar-links">
           <a href="#how">How it works</a>
@@ -101,7 +101,7 @@ function HomePage() {
           <div className="hero-copy">
             <p className="kicker"><span className="live-dot"></span> A small automated research-paper mailer</p>
             <h1>A little less<br /><em>scrolling.</em><br />A few more papers.</h1>
-            <p className="hero-description">Agicademia collects new AI research and adjacent writing, runs it through an automated summary-and-scoring step, and sends the higher-scoring finds by email.</p>
+            <p className="hero-description">Safety Papers collects new AI research and adjacent writing, runs it through an automated summary-and-scoring step, and sends the higher-scoring finds by email.</p>
             <a className="hero-cta" href="#subscribe">Get on the mailing list <span aria-hidden="true">↓</span></a>
             <p className="hero-aside">Built from scheduled scripts, public feeds, Gemini, and a database. Not a human editorial desk.</p>
           </div>
@@ -109,7 +109,7 @@ function HomePage() {
           <div className="desk-scene" aria-label="Illustration of a paper dispatch">
             <div className="desk-note note-back"><span>FIELD NOTE 08</span><b>Less hunting.<br />More reading.</b><small>AI research, in your inbox.</small></div>
             <div className="paper-sheet">
-              <div className="paper-topline"><span>AGICADEMIA / INBOX EDITION</span><span>01—∞</span></div>
+              <div className="paper-topline"><span>SAFETY PAPERS / INBOX EDITION</span><span>01—∞</span></div>
               <div className="paper-stamp">THE<br />PAPER<br />PILE</div>
               <div className="paper-lines"><i></i><i></i><i></i><i></i></div>
               <div className="paper-bottom"><span>COLLECTED & SORTED BY CODE</span><b>↗</b></div>
@@ -192,7 +192,7 @@ function HomePage() {
       </main>
 
       <footer className="footer">
-        <a className="wordmark" href="#top"><span className="wordmark-symbol">a.</span><span>agicademia <i>papers</i></span></a>
+        <a className="wordmark" href="#top"><span className="wordmark-symbol">a.</span><span>safety <i>papers</i></span></a>
         <p>A small script with a fairly large reading list.</p>
         <a href="https://github.com/Vaibhav-sa30/aicademia-automated-newsletter" target="_blank" rel="noreferrer">See the code ↗</a>
       </footer>
