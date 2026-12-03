@@ -11,36 +11,36 @@ const ScrollToTop = () => {
 };
 
 const Hero = () => (
-  <header className="hero section animate-fade-in">
+  <header className="hero section">
     <div className="hero-content">
+      <p className="eyebrow">AGICADEMIA / RESEARCH NOTES</p>
       <h1 className="hero-title">
-        The AI <span className="gradient-text">Research</span> Frontier
+        The <span className="gradient-text">AI research</span> frontier.
       </h1>
       <p className="hero-subtitle">
-        Agicademia's daily briefing on AGI, NeuroSymbolic architectures, Ethics, and the future of sentient systems.
+        A considered briefing on artificial intelligence, alignment, cognition, and the systems shaping what comes next.
       </p>
       <div className="hero-actions">
-        <a href="#subscribe" className="btn btn-primary">Join the Frontier</a>
-        <a href="#topics" className="btn btn-secondary">Explore Topics</a>
+        <a href="#subscribe" className="btn btn-primary">Subscribe to the briefing</a>
+        <a href="#topics" className="text-link">Browse research areas <span aria-hidden="true">↘</span></a>
       </div>
     </div>
-    <div className="hero-viz">
-      <img src="/assets/doodle_hero.png" alt="AI Doodle Visualization" className="hero-img" />
-      <div className="glow-effect"></div>
+    <div className="hero-index" aria-label="Publication focus">
+      <span className="hero-index-label">INDEPENDENT RESEARCH PUBLICATION</span>
+      <span className="hero-index-rule"></span>
+      <p>Technical inquiry<br />Critical perspectives<br />Open research</p>
     </div>
   </header>
 );
 
-const TopicCard = ({ title, icon, description, image, link }) => (
+const TopicCard = ({ title, description, link, number }) => (
   <Link to={link || "#"} className="topic-card">
-    <div className="topic-card-img-container">
-      <img src={image} alt={title} className="topic-card-img" />
-    </div>
+    <span className="topic-number">{number}</span>
     <div className="topic-card-content">
       <h3>{title}</h3>
       <p>{description}</p>
-      <div className="read-article">Read Article &rarr;</div>
     </div>
+    <span className="read-article" aria-hidden="true">↗</span>
   </Link>
 );
 
@@ -142,44 +142,38 @@ const Topics = () => {
     {
       title: "AGI",
       description: "Mapping the architectural pathways to Artificial General Intelligence and post-human intelligence.",
-      image: "/assets/doodle_agi.png",
       link: "/research/agi"
     },
     {
       title: "NeuroSymbolic AI",
       description: "Investigating the synthesis of deep learning with structured symbolic reasoning systems.",
-      image: "/assets/doodle_neurosymbolic.png",
       link: "/research/neurosymbolic"
     },
     {
       title: "Responsible AI",
       description: "Developing frameworks for ethics, fairness, and verifiable transparency in machine intelligence.",
-      image: "/assets/doodle_responsible_ai.png",
       link: "/research/responsible-ai"
     },
     {
       title: "Philosophy & Psychology of AI",
       description: "Exploring the cognitive frontiers and existential implications of synthetic consciousness.",
-      image: "/assets/doodle_philosophy_psychology.png",
       link: "/research/philosophy-ai"
     },
     {
       title: "AI Safety & Governance",
       description: "Advancing alignment research and building robust regulatory frameworks for risk mitigation.",
-      image: "/assets/doodle_safety_governance.png",
       link: "/research/safety-governance"
     },
     {
       title: "Scientific AI",
       description: "Pioneering machine intelligence to accelerate discovery across biology and fundamental physics.",
-      image: "/assets/doodle_scientific_ai.png",
       link: "/research/scientific-ai"
     }
   ];
 
   return (
     <section id="topics" className="section container">
-      <h2 className="section-title">Foundational Pieces</h2>
+      <div className="section-heading"><p className="eyebrow">AREAS OF INQUIRY</p><h2 className="section-title">Research areas</h2></div>
       <p className="section-description">
         Agicademia is a research lab dedicated to investigating the frontiers of intelligence.
         Our work is built upon six foundational research domains, each exploring a critical
@@ -187,7 +181,7 @@ const Topics = () => {
       </p>
       <div className="topics-grid">
         {topics.map((topic, i) => (
-          <TopicCard key={i} {...topic} />
+          <TopicCard key={topic.link} {...topic} number={String(i + 1).padStart(2, '0')} />
         ))}
       </div>
     </section>
@@ -291,8 +285,8 @@ const SubscriptionForm = () => {
   return (
     <section id="subscribe" className="section subscribe-section">
       <div className="glass-container container subscribe-content animate-fade-in">
-        <h2>Subscribe to <span className="gradient-text">Agicademia Papers</span></h2>
-        <p>Stay ahead with deep technical dives and curated research summary.</p>
+        <p className="eyebrow">THE AGICADEMIA BRIEFING</p><h2>Research worth keeping up with.</h2>
+        <p>Occasional notes on AI research, safety, and the questions that deserve closer attention.</p>
 
         {status === 'success' ? (
           <div className="success-message" role="status" aria-live="polite">
