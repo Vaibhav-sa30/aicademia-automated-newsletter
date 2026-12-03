@@ -52,7 +52,7 @@ async function curateWithGemini(title, content, type = 'paper', retryCount = 0) 
             body: JSON.stringify({
                 contents: [{
                     parts: [{
-                        text: `You are an expert AI Research Curator for "Agicademia Papers". 
+                        text: `You are an expert AI Research Curator for "Safety Papers". 
                         Analyze the following ${type} and provide a high-signal summary and precision quality score.
 
                         CRITICAL TONE RULES:
