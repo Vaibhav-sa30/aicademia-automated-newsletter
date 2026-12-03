@@ -1,11 +1,11 @@
-# Agicademia Newsletter Setup
+# Safety Papers Setup
 
 ## 1. Supabase
 
 The application expects these tables:
 
 - `subscribers`: `id`, `email` (unique), `active`, `created_at`
-- `news_items`: `id`, `title`, `url` (unique), `summary`, `topic`, `quality_score`, `published_at`, `status`, `type`, `created_at`
+- `news_items`: `id`, `title`, `url` (unique), `summary`, `topic`, `quality_score`, `published_at`, `status`, `type`, `source_name`, `source_url`, `created_at`
 - `editions`: `id`, `edition_number`, `title`, `content`, `sent_at`
 
 Use the existing Supabase project and tables; do not recreate populated tables. The curation script upserts by `url`.
