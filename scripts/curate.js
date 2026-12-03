@@ -4,6 +4,10 @@ import fetch from 'node-fetch';
 
 dotenv.config();
 
+if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.');
+}
+
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const supabase = createClient(supabaseUrl, supabaseKey);
@@ -105,11 +109,7 @@ async function curateWithGemini(title, content, type = 'paper', retryCount = 0) 
         };
     } catch (e) {
         console.error('Gemini Curation Error:', e.message);
-        return {
-            punchy_title: title.substring(0, 50) + '...',
-            summary: "Error during automated curation.",
-            signal_score: 1
-        };
+        throw new Error(`Gemini curation failed: ${e.message}`);
     }
 }
 
@@ -118,19 +118,23 @@ async function curateWithGemini(title, content, type = 'paper', retryCount = 0) 
  */
 async function fetchArXiv() {
     console.log('📡 Fetching ArXiv...');
-    const query = 'all:ai OR all:agi OR all:ethics';
-    const url = `http://export.arxiv.org/api/query?search_query=${query}&start=0&max_results=10&sortBy=submittedDate&sortOrder=descending`;
-    const response = await fetch(url);
-    const text = await response.text();
-    const entries = text.split('<entry>').slice(1);
-
+    const query = encodeURIComponent('(all:ai OR all:agi OR all:ethics)');
+    const url = `https://export.arxiv.org/api/query?search_query=${query}&start=0&max_results=10&sortBy=submittedDate&sortOrder=descending`;
+    const response = await fetch(url, { headers: { 'User-Agent': 'AgicademiaCurator/1.0 (research newsletter)' } });
+    if (!response.ok) throw new Error(`ArXiv returned HTTP ${response.status}`);
+    const xml = await response.text();
+    const entries = xml.match(/<entry>[\\s\\S]*?<\\/entry>/g) || [];
+    const readTag = (entry, tag) => {
+        const match = entry.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`));
+        return match ? match[1].replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim() : '';
+    };
     return entries.map(entry => ({
-        title: entry.match(/<title>([\s\S]*?)<\/title>/)[1].trim(),
-        content: entry.match(/<summary>([\s\S]*?)<\/summary>/)[1].trim(),
-        url: entry.match(/<id>([\s\S]*?)<\/id>/)[1].trim(),
-        date: entry.match(/<published>([\s\S]*?)<\/published>/)[1].trim(),
+        title: readTag(entry, 'title'),
+        content: readTag(entry, 'summary'),
+        url: readTag(entry, 'id'),
+        date: readTag(entry, 'published'),
         type: 'paper'
-    }));
+    })).filter(item => item.title && item.content && item.url);
 }
 
 /**
@@ -410,32 +414,46 @@ async function run() {
     console.log('🚀 Starting Agicademia Gemini-Powered High-Signal Scraper...');
 
     // 1. Gather all potential sources
-    const allDrafts = [
-        ...(await fetchArXiv()),
-        ...(await fetchHuggingFace()),
-        ...(await fetchDeepMind()),
-        ...(await fetchOpenAI()),
-        ...(await fetchAnthropic()),
-        ...(await fetchMistral()),
-        ...(await fetchMeta()),
-        ...(await fetchReddit()),
-        ...(await fetchAlignmentForum()),
-        ...(await fetchLessWrong()),
-        ...(await fetchEAForum()),
-        ...(await fetchClassics())
+    const sources = [
+        ['ArXiv', fetchArXiv],
+        ['Hugging Face', fetchHuggingFace],
+        ['DeepMind', fetchDeepMind],
+        ['OpenAI', fetchOpenAI],
+        ['Anthropic', fetchAnthropic],
+        ['Mistral', fetchMistral],
+        ['Meta', fetchMeta],
+        ['Reddit', fetchReddit],
+        ['Alignment Forum', fetchAlignmentForum],
+        ['LessWrong', fetchLessWrong],
+        ['EA Forum', fetchEAForum],
+        ['AI Safety Classics', fetchClassics]
     ];
+    const sourceResults = await Promise.allSettled(sources.map(([, fetcher]) => fetcher()));
+    const allDrafts = [];
+    sourceResults.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+            console.log(`✓ ${sources[index][0]}: ${result.value.length} items`);
+            allDrafts.push(...result.value);
+        } else {
+            console.error(`✗ ${sources[index][0]} failed:`, result.reason?.message || result.reason);
+        }
+    });
 
     console.log(`🔍 Found ${allDrafts.length} potential items. Deduplicating...`);
     const finalizedItems = [];
 
     for (const item of allDrafts) {
         // Deduplicate against database
-        const { data: existing } = await supabase
+        const { data: existing, error: lookupError } = await supabase
             .from('news_items')
             .select('id')
             .eq('url', item.url)
-            .single();
+            .maybeSingle();
 
+        if (lookupError) {
+            console.error(`Database lookup failed for ${item.url}:`, lookupError.message);
+            continue;
+        }
         if (existing) continue;
 
         // Categorize by keywords
@@ -449,7 +467,14 @@ async function run() {
         }
 
         // Curate with Gemini
-        const curated = await curateWithGemini(item.title, item.content, item.type);
+        let curated;
+        try {
+            curated = await curateWithGemini(item.title, item.content, item.type);
+        } catch (error) {
+            console.error(`Skipping item after curation failure (${item.title}):`, error.message);
+            await sleep(4000);
+            continue;
+        }
 
         // Quality Gate: Only save items with high signal score
         if (curated.signal_score >= 7) {
@@ -494,32 +519,16 @@ async function run() {
         await sleep(4000);
     }
 
-    if (finalizedItems.length === 0) {
-        console.log('✨ No revolutionary papers found in this batch.');
-        return;
-    }
+    console.log(JSON.stringify({
+        event: 'curation_complete',
+        sourcesAttempted: sources.length,
+        candidatesFetched: allDrafts.length,
+        highSignalCandidates: finalizedItems.length
+    }));
 
-    let { error } = await supabase
-        .from('news_items')
-        .upsert(finalizedItems, { onConflict: 'url' });
-
-    if (error) {
-        const errorMsg = error.message || '';
-        if (error.code === '42703' || errorMsg.includes("'type'") || errorMsg.includes('type column') || errorMsg.includes('schema cache')) {
-            console.warn(`⚠️ Database error related to 'type' column: ${errorMsg}. Retrying upsert without 'type' field...`);
-            const fallbackItems = finalizedItems.map(({ type, ...rest }) => rest);
-            const retryResult = await supabase
-                .from('news_items')
-                .upsert(fallbackItems, { onConflict: 'url' });
-            error = retryResult.error;
-        }
-    }
-
-    if (error) {
-        console.error('Supabase Sync Error:', error.message);
-    } else {
-        console.log(`🎉 Successfully synced ${finalizedItems.length} elite items to Agicademia Hub!`);
-    }
 }
 
-run();
+run().catch(error => {
+    console.error('Fatal curation run error:', error);
+    process.exitCode = 1;
+});
