@@ -123,7 +123,7 @@ async function fetchArXiv() {
     const response = await fetch(url, { headers: { 'User-Agent': 'AgicademiaCurator/1.0 (research newsletter)' } });
     if (!response.ok) throw new Error(`ArXiv returned HTTP ${response.status}`);
     const xml = await response.text();
-    const entries = xml.match(/<entry>[\\s\\S]*?<\\/entry>/g) || [];
+    const entries = xml.split('<entry>').slice(1).map(entry => '<entry>' + entry.split('</entry>')[0]);
     const readTag = (entry, tag) => {
         const match = entry.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`));
         return match ? match[1].replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim() : '';
