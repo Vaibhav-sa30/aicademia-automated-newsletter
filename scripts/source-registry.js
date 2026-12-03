@@ -46,14 +46,14 @@ async function fetchText(url) {
 async function fetchSitemapSource(source) {
   const firstXml = await fetchText(source.url);
   let sitemapXmls = [firstXml];
-  if (/<sitemapindex[\\s>]/i.test(firstXml)) {
-    const childSitemaps = [...firstXml.matchAll(/<loc>([\\s\\S]*?)<\\/loc>/gi)]
+  if (/<sitemapindex[\s>]/i.test(firstXml)) {
+    const childSitemaps = [...firstXml.matchAll(/<loc>([\s\S]*?)<\/loc>/gi)]
       .map(match => decodeXml(match[1])).slice(0, 12);
     const childResults = await Promise.allSettled(childSitemaps.map(fetchText));
     sitemapXmls = childResults.filter(result => result.status === 'fulfilled').map(result => result.value);
   }
   const urls = sitemapXmls.flatMap(xml =>
-    [...xml.matchAll(/<loc>([\\s\\S]*?)<\\/loc>/gi)].map(match => decodeXml(match[1]))
+    [...xml.matchAll(/<loc>([\s\S]*?)<\/loc>/gi)].map(match => decodeXml(match[1]))
   );
   const candidates = urls.filter(url => {
     const lower = url.toLowerCase();
