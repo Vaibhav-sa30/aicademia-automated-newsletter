@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import dotenv from 'dotenv';
 import fetch from 'node-fetch';
+import { waveOneSources, fetchWaveOneSource } from './source-registry.js';
 
 dotenv.config();
 
@@ -426,7 +427,8 @@ async function run() {
         ['Alignment Forum', fetchAlignmentForum],
         ['LessWrong', fetchLessWrong],
         ['EA Forum', fetchEAForum],
-        ['AI Safety Classics', fetchClassics]
+        ['AI Safety Classics', fetchClassics],
+        ...waveOneSources.map(source => [source.name, () => fetchWaveOneSource(source)])
     ];
     const sourceResults = await Promise.allSettled(sources.map(([, fetcher]) => fetcher()));
     const allDrafts = [];
@@ -481,6 +483,8 @@ async function run() {
             console.log(`✅ HIGH SIGNAL (${curated.signal_score}/10): ${curated.punchy_title}`);
             const itemToSave = {
                 title: curated.punchy_title,
+                source_name: item.source_name || null,
+                source_url: item.source_url || null,
                 url: item.url,
                 summary: curated.summary,
                 topic,
@@ -497,10 +501,11 @@ async function run() {
                     .from('news_items')
                     .upsert([itemToSave], { onConflict: 'url' });
 
-                if (saveErr && (saveErr.code === '42703' || saveErr.message?.includes("'type'"))) {
-                    const { type, ...withoutType } = itemToSave;
-                    const res = await supabase.from('news_items').upsert([withoutType], { onConflict: 'url' });
+                if (saveErr && saveErr.code === '42703') {
+                    const { source_name, source_url, type, ...legacyCompatible } = itemToSave;
+                    const res = await supabase.from('news_items').upsert([legacyCompatible], { onConflict: 'url' });
                     saveErr = res.error;
+                    if (!saveErr) console.warn('Saved without source metadata; apply migration 002 to retain source attribution.');
                 }
 
                 if (saveErr) {
@@ -522,6 +527,7 @@ async function run() {
     console.log(JSON.stringify({
         event: 'curation_complete',
         sourcesAttempted: sources.length,
+        waveOneSourcesAttempted: waveOneSources.length,
         candidatesFetched: allDrafts.length,
         highSignalCandidates: finalizedItems.length
     }));
