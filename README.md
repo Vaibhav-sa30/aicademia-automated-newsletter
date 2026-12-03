@@ -17,6 +17,10 @@ A failed discovery source is isolated so it does not prevent other sources from 
 
 ## Required secrets
 
+### Supabase delivery ledger
+
+Run `migrations/001_newsletter_deliveries.sql` once in the Supabase SQL Editor. It records which subscribers received each dispatch so partial retries do not resend to successful recipients.
+
 ### GitHub Actions repository secrets
 
 Configure these under **GitHub → Settings → Secrets and variables → Actions → Repository secrets**:
