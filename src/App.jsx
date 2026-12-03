@@ -295,9 +295,21 @@ const SubscriptionForm = () => {
         <p>Stay ahead with deep technical dives and curated research summary.</p>
 
         {status === 'success' ? (
-          <div className="success-message">
-            <h3 style={{ color: 'var(--accent-cyan)' }}>You're in!</h3>
-            <p>Welcome to the frontier. Check your inbox next Monday.</p>
+          <div className="success-message" role="status" aria-live="polite">
+            <h3>Thank you for subscribing.</h3>
+            <p>
+              Your subscription has been recorded. As of 3 December 2026, regular
+              newsletter delivery is temporarily paused while I resolve an account
+              access issue with the email provider used for the mailing automation.
+              I no longer have access to the original Gmail account and am waiting
+              for Vercel's support team to help restore the account access needed
+              to complete the setup.
+            </p>
+            <p>
+              I am working to resume delivery and currently hope to do so by the
+              end of this week. This estimate depends on the support resolution,
+              and I will update subscribers if the timeline changes.
+            </p>
           </div>
         ) : (
           <form className="subscribe-form" onSubmit={handleSubmit}>
