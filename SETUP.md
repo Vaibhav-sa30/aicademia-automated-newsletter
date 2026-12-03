@@ -10,7 +10,13 @@ The application expects these tables:
 
 Use the existing Supabase project and tables; do not recreate populated tables. The curation script upserts by `url`.
 
-## 2. Apply the delivery-tracking migration
+## 2. Apply the database migrations
+
+Run [migrations/002_news_item_sources.sql](./migrations/002_news_item_sources.sql) in **Supabase → SQL Editor**. It adds `source_name` and `source_url` to `news_items`, so the newsletter can retain and display where each item came from. The curation script remains backward-compatible if this migration has not yet been applied, but source attribution will not be stored.
+
+Run [migrations/001_newsletter_deliveries.sql](./migrations/001_newsletter_deliveries.sql) in **Supabase → SQL Editor** once. It creates a small ledger so a retry after partial delivery does not resend the newsletter to subscribers who already received that dispatch.
+
+## 4. GitHub Actions secrets
 
 Run [migrations/001_newsletter_deliveries.sql](./migrations/001_newsletter_deliveries.sql) once in **Supabase → SQL Editor**. It creates a small ledger so a retry after partial delivery does not resend the newsletter to subscribers who already received that dispatch.
 
@@ -24,7 +30,7 @@ Open the repository's **Settings → Secrets and variables → Actions** and add
 
 The daily curation workflow runs in GitHub's cloud at 03:00 UTC. Your Windows computer and Ollama do not need to be running.
 
-## 4. Vercel environment variables
+## 5. Vercel environment variables
 
 In the Vercel project, open **Settings → Environment Variables** and configure for **Production**:
 
@@ -35,7 +41,7 @@ In the Vercel project, open **Settings → Environment Variables** and configure
 
 After changing variables, trigger a new Production deployment so the functions receive the updated values.
 
-## 5. Fix Gmail SMTP authentication
+## 6. Fix Gmail SMTP authentication
 
 The Vercel log error `534-5.7.9 WebLoginRequired` means Google rejected the SMTP login. The sender password must be an App Password:
 
@@ -50,7 +56,7 @@ If Google does not offer App Passwords for this account (for example, because of
 
 Do not paste the password into GitHub, chat, source code, or a committed `.env` file.
 
-## 6. Verify operation
+## 7. Verify operation
 
 1. Open **GitHub → Actions → Daily research curation** and use **Run workflow** for a manual test.
 2. Confirm the run succeeds and reports fetched candidates / saved high-signal items.
