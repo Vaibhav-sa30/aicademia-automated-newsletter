@@ -59,6 +59,18 @@ export default async function handler(req, res) {
             return res.status(200).json({ message: 'No fresh research items. No email sent.' });
         }
 
+        // Delivery ledger makes retries idempotent for partially delivered editions.
+        const { data: previousDeliveries, error: ledgerReadError } = await supabase
+            .from('newsletter_deliveries')
+            .select('email')
+            .eq('edition_number', currentDispatch);
+        if (ledgerReadError) {
+            throw new Error(`Could not read newsletter_deliveries. Apply migrations/001_newsletter_deliveries.sql first: ${ledgerReadError.message}`);
+        }
+        const alreadySent = new Set((previousDeliveries || []).map(row => row.email));
+        const pendingSubscribers = subscribers.filter(sub => !alreadySent.has(sub.email));
+        console.log(`Dispatch ${currentDispatch}: ${alreadySent.size} already sent, ${pendingSubscribers.length} remaining.`);
+
         // 4. Fetch "Interesting Reads" (Prefer Articles/Blogs from history)
         // First try to fetch published articles/blogs directly using type and domain filters
         let articlePool = [];
@@ -153,7 +165,7 @@ export default async function handler(req, res) {
         };
 
         // 5. Send Emails
-        const emailPromises = subscribers.map(sub => {
+        const emailPromises = pendingSubscribers.map(async sub => {
             const htmlBody = `
         <div style="font-family: 'Inter', sans-serif; max-width: 600px; margin: 0 auto; background: #0a0a0c; color: #ffffff; padding: 40px; border-radius: 20px;">
           <div style="display: flex; justify-content: space-between; align-items: center;">
@@ -198,14 +210,19 @@ export default async function handler(req, res) {
         </div>
       `;
 
-            return transporter.sendMail({
+            await transporter.sendMail({
                 from: `"Agicademia" <${process.env.SENDER_EMAIL}>`,
                 to: sub.email,
-                subject: newsletterContent.thisWeek.length > 0
-                    ? `[Paper] ${newsletterContent.thisWeek[0].title}`
-                    : `[Paper] Daily Research Update`,
+                subject: `[Paper] ${newsletterContent.thisWeek[0].title}`,
                 html: htmlBody,
             });
+
+            const { error: ledgerWriteError } = await supabase
+                .from('newsletter_deliveries')
+                .insert({ edition_number: currentDispatch, email: sub.email });
+            if (ledgerWriteError) {
+                throw new Error(`Email sent to ${sub.email}, but delivery ledger write failed: ${ledgerWriteError.message}`);
+            }
         });
 
         const deliveryResults = await Promise.allSettled(emailPromises);
@@ -214,7 +231,7 @@ export default async function handler(req, res) {
             failedDeliveries.forEach((result, index) => {
                 console.error(`Email delivery failed (subscriber index ${index}):`, result.reason?.message || result.reason);
             });
-            throw new Error(`Email delivery incomplete: ${failedDeliveries.length} of ${subscribers.length} sends failed. Drafts were left unarchived for retry.`);
+            throw new Error(`Email delivery incomplete: ${failedDeliveries.length} of ${pendingSubscribers.length} remaining sends failed. Successful sends are recorded and will not be repeated on retry.`);
         }
 
         // 6. Archive the edition and mark items as published
@@ -239,7 +256,7 @@ export default async function handler(req, res) {
             if (publishError) throw new Error(`Could not mark emailed items as published: ${publishError.message}`);
         }
 
-        return res.status(200).json({ message: `Newsletter sent to ${subscribers.length} subscribers. (${dispatchTag} archived)` });
+        return res.status(200).json({ message: `Newsletter sent to ${subscribers.length} active subscribers (${alreadySent.size} previously delivered in this dispatch). (${dispatchTag} archived)` });
     } catch (error) {
         console.error('Newsletter cron error:', error.message || error);
         const isAuthError = error.code === 'EAUTH' || error.responseCode === 534 || /Invalid login|WebLoginRequired/i.test(error.message || '');
