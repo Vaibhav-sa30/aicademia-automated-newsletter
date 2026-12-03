@@ -15,6 +15,14 @@ const sources = [
   { name: 'LessWrong', kind: 'Research writing' },
   { name: 'EA Forum', kind: 'Community writing' },
   { name: 'Alignment Forum & LessWrong archives', kind: 'Older popular posts' },
+  { name: 'METR', kind: 'Research reports & evaluations' },
+  { name: 'Apollo Research', kind: 'Research & evaluations' },
+  { name: 'Redwood Research', kind: 'Research writing' },
+  { name: 'FAR.AI', kind: 'Research & evaluations' },
+  { name: 'UK AI Security Institute', kind: 'Technical reports & updates' },
+  { name: 'GovAI', kind: 'Governance research' },
+  { name: 'Epoch AI', kind: 'Research & data' },
+  { name: 'Alignment Research Center', kind: 'Research' },
 ];
 
 const steps = [
@@ -153,7 +161,7 @@ function HomePage() {
           <div className="section-main">
             <div className="section-intro source-intro">
               <h2>Where the pile<br /><em>comes from.</em></h2>
-              <p>These are the sources configured in the current workflow. Some provide papers; others provide lab announcements, blog posts, or community discussions.</p>
+              <p>These are the sources configured in the current workflow, including the first expansion wave. Some provide papers; others provide lab announcements, blog posts, or community discussions.</p>
             </div>
             <div className="source-list">
               {sources.map((source, index) => (
