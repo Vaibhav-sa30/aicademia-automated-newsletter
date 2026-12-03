@@ -150,3 +150,21 @@ h1 em, h2 em { color: var(--orange); font-weight: 500; }
   .delivery-status { flex-direction: column; gap: 7px; }
   .footer { flex-wrap: wrap; }.footer p { order: 3; width: 100%; }
 }
+
+
+/* Brand-colored text selection */
+::selection {
+  background: #cbd5bd;
+  color: #282b24;
+}
+
+::-moz-selection {
+  background: #cbd5bd;
+  color: #282b24;
+}
+
+input::selection,
+textarea::selection {
+  background: #cbd5bd;
+  color: #282b24;
+}
