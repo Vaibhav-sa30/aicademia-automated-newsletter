@@ -1,71 +1,57 @@
-# Supabase Setup Guide
+# Agicademia Newsletter Setup
 
-To enable email storage and the auto-mailing system, follow these steps:
+## 1. Supabase
 
-### 1. Create Supabase Table
-Run the following SQL in your Supabase SQL Editor:
+The application expects these tables:
 
-```sql
--- Create subscribers table if it doesn't exist
-create table if not exists public.subscribers (
-  id uuid default gen_random_uuid() primary key,
-  email text unique not null,
-  active boolean default true,
-  created_at timestamp with time zone default timezone('utc'::text, now()) not null
-);
+- `subscribers`: `id`, `email` (unique), `active`, `created_at`
+- `news_items`: `id`, `title`, `url` (unique), `summary`, `topic`, `quality_score`, `published_at`, `status`, `type`, `created_at`
+- `editions`: `id`, `edition_number`, `title`, `content`, `sent_at`
 
--- Create table for curated news items
-create table if not exists public.news_items (
-  id uuid default gen_random_uuid() primary key,
-  title text not null,
-  url text unique not null,
-  summary text,
-  topic text,
-  quality_score float default 0,
-  published_at timestamp with time zone,
-  status text default 'draft', -- 'draft', 'published'
-  type text default 'paper', -- 'paper', 'news', 'article'
-  created_at timestamp with time zone default timezone('utc'::text, now()) not null
-);
+Use the existing Supabase project and tables; do not recreate populated tables. The curation script upserts by `url`.
 
--- Create table for sent editions (Archives)
-create table if not exists public.editions (
-  id uuid default gen_random_uuid() primary key,
-  edition_number int not null,
-  title text not null,
-  content jsonb not null, -- Stores the highlights/summaries
-  sent_at timestamp with time zone default timezone('utc'::text, now()) not null
-);
+## 2. GitHub Actions secrets
 
--- Enable RLS (Recommended)
-alter table public.subscribers enable row level security;
-alter table public.news_items enable row level security;
-alter table public.editions enable row level security;
+Open the repository's **Settings → Secrets and variables → Actions** and add:
 
--- Create policies to allow the service role to manage everything
-create policy "Enable all access for service role" on public.subscribers using (true) with check (true);
-create policy "Enable all access for service role" on public.news_items using (true) with check (true);
-create policy "Enable all access for service role" on public.editions using (true) with check (true);
+- `SUPABASE_URL`: the Supabase project URL
+- `SUPABASE_SERVICE_ROLE_KEY`: the Supabase service-role key
+- `GOOGLE_API_KEY`: a Google AI Studio API key with Gemini API access
 
--- Create policy to allow public to read archives
-create policy "Allow public read access to editions" on public.editions for select using (true);
-```
+The daily curation workflow runs in GitHub's cloud at 03:00 UTC. Your Windows computer and Ollama do not need to be running.
 
-### 2. Configure Environment Variables
-Create a `.env` file in your root directory (and add these to Vercel dashboard):
+## 3. Vercel environment variables
 
-```env
-# Supabase
-SUPABASE_URL=your_supabase_url
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+In the Vercel project, open **Settings → Environment Variables** and configure for **Production**:
 
-# Mailing (Gmail SMTP)
-SENDER_EMAIL=your_gmail@gmail.com
-SENDER_PASSWORD=your_app_password
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `SENDER_EMAIL`
+- `SENDER_PASSWORD`
 
-# AI Content Agent (OpenAI/Anthropic)
-LLM_API_KEY=your_api_key
-```
+After changing variables, trigger a new Production deployment so the functions receive the updated values.
 
-> [!IMPORTANT]
-> For Gmail, you must use an **App Password**, not your regular password.
+## 4. Fix Gmail SMTP authentication
+
+The Vercel log error `534-5.7.9 WebLoginRequired` means Google rejected the SMTP login. The sender password must be an App Password:
+
+1. Sign in to the Google account used as `SENDER_EMAIL`.
+2. Enable 2-Step Verification if it is not already enabled.
+3. Open Google's [App Passwords page](https://myaccount.google.com/apppasswords).
+4. Create an app password for this newsletter.
+5. Copy the generated password into Vercel's `SENDER_PASSWORD` value. Enter it without spaces.
+6. Redeploy the Production deployment.
+
+If Google does not offer App Passwords for this account (for example, because of account policy or Advanced Protection), use a transactional email provider instead of Gmail SMTP.
+
+Do not paste the password into GitHub, chat, source code, or a committed `.env` file.
+
+## 5. Verify operation
+
+1. Open **GitHub → Actions → Daily research curation** and use **Run workflow** for a manual test.
+2. Confirm the run succeeds and reports fetched candidates / saved high-signal items.
+3. Check Supabase `news_items` for fresh draft rows.
+4. Open the Vercel project and inspect the `/api/cron/newsletter` function logs after the scheduled dispatch, or invoke the endpoint using the Vercel Cron mechanism.
+5. Confirm a test subscriber receives the message and that the edition appears in the archive.
+
+The newsletter skips sending when there are no draft items created in the preceding seven days. It does not automatically send the historical backlog.
