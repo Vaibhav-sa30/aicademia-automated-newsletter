@@ -502,10 +502,14 @@ async function run() {
                     .upsert([itemToSave], { onConflict: 'url' });
 
                 if (saveErr && saveErr.code === '42703') {
-                    const { source_name, source_url, type, ...legacyCompatible } = itemToSave;
-                    const res = await supabase.from('news_items').upsert([legacyCompatible], { onConflict: 'url' });
-                    saveErr = res.error;
-                    if (!saveErr) console.warn('Saved without source metadata; apply migration 002 to retain source attribution.');
+                    const { source_name, source_url, ...withoutSourceMetadata } = itemToSave;
+                    let retry = await supabase.from('news_items').upsert([withoutSourceMetadata], { onConflict: 'url' });
+                    if (retry.error && retry.error.code === '42703') {
+                        const { type, ...legacyCompatible } = withoutSourceMetadata;
+                        retry = await supabase.from('news_items').upsert([legacyCompatible], { onConflict: 'url' });
+                    }
+                    saveErr = retry.error;
+                    if (!saveErr) console.warn('Saved without some optional metadata; apply migrations 002 and the type-column setup to retain full provenance.');
                 }
 
                 if (saveErr) {
