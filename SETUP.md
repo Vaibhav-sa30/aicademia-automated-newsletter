@@ -7,6 +7,7 @@ The application expects these tables:
 - `subscribers`: `id`, `email` (unique), `active`, `created_at`
 - `news_items`: `id`, `title`, `url` (unique), `summary`, `topic`, `quality_score`, `published_at`, `status`, `type`, `source_name`, `source_url`, `created_at`
 - `editions`: `id`, `edition_number`, `title`, `content`, `sent_at`
+- `source_fetch_logs`: per-run status, item count, and error details for each Wave 1 source
 
 Use the existing Supabase project and tables; do not recreate populated tables. The curation script upserts by `url`.
 
@@ -15,6 +16,8 @@ Use the existing Supabase project and tables; do not recreate populated tables. 
 Run [migrations/001_newsletter_deliveries.sql](./migrations/001_newsletter_deliveries.sql) once in **Supabase → SQL Editor**. It creates the delivery ledger used to prevent duplicate sends after a partial failure.
 
 Run [migrations/002_news_item_sources.sql](./migrations/002_news_item_sources.sql) in **Supabase → SQL Editor**. It adds `source_name` and `source_url` to `news_items`, allowing source attribution to be retained and shown in email editions. The curation script remains backward-compatible if this migration has not yet been applied, but source attribution will not be stored.
+
+Run [migrations/003_source_fetch_logs.sql](./migrations/003_source_fetch_logs.sql) in **Supabase → SQL Editor**. It creates a source-health log with each source's last attempted fetch, success/failure status, and number of returned items. This is diagnostic logging, not a guarantee that the source's full content was captured.
 
 ## 3. GitHub Actions secrets
 
