@@ -20,32 +20,32 @@ function decodeXml(value = '') {
 }
 
 function tag(block, name) {
-  const match = block.match(new RegExp('<(?:[\\w-]+:)?' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?' + name + '>','i'));
+  const match = block.match(new RegExp('<(?:[\w-]+:)?' + name + '(?:\s[^>]*)?>([\s\S]*?)</(?:[\w-]+:)?' + name + '>', 'i'));
   return match ? decodeXml(match[1].replace(/<[^>]+>/g, ' ')) : '';
 }
 
 function parseFeed(xml, source) {
-  const blocks = [...xml.matchAll(/<(item|entry)(?:\\s[^>]*)?>([\\s\\S]*?)<\\/\\1>/gi)];
+  const blocks = [...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)];
   return blocks.slice(0, 8).map(([, kind, block]) => {
     const title = tag(block, 'title');
     const content = tag(block, 'summary') || tag(block, 'description') || tag(block, 'content') || source.topics.join(', ');
-    const linkTag = block.match(/<link([^>]*)>([\\s\\S]*?)<\\/link>/i);
     const href = block.match(/<link[^>]*href=["']([^"']+)["']/i);
-    const url = (href && href[1]) || (linkTag && decodeXml(linkTag[2])) || tag(block, 'guid') || tag(block, 'id');
+    const linkText = block.match(/<link([^>]*)>([\s\S]*?)<\/link>/i);
+    const url = (href && href[1]) || (linkText && decodeXml(linkText[2])) || tag(block, 'guid') || tag(block, 'id');
     const date = tag(block, 'published') || tag(block, 'updated') || tag(block, 'pubDate') || new Date().toISOString();
     return { title, content, url, date, type: source.type, source_name: source.name, source_url: source.homepage };
-  }).filter(item => item.title && item.url && /^https?:\\/\\//i.test(item.url));
+  }).filter(item => item.title && item.url && /^https?:\/\//i.test(item.url));
 }
 
 async function fetchText(url) {
   const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html' }, timeout: 20000 });
-  if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+  if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + url);
   return response.text();
 }
 
 async function fetchSitemapSource(source) {
   const xml = await fetchText(source.url);
-  const urls = [...xml.matchAll(/<loc>([\\s\\S]*?)<\\/loc>/gi)].map(match => decodeXml(match[1]));
+  const urls = [...xml.matchAll(/<loc>([\s\S]*?)<\/loc>/gi)].map(match => decodeXml(match[1]));
   const candidates = urls.filter(url => {
     const lower = url.toLowerCase();
     return /^https?:/.test(url) && !/sitemap|tag|category|author|privacy|careers|contact/.test(lower)
@@ -57,7 +57,7 @@ async function fetchSitemapSource(source) {
   const results = await Promise.allSettled(candidates.map(async url => {
     const html = await fetchText(url);
     const title = (html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i)?.[1]
-      || html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || '').replace(/<[^>]+>/g, '').trim();
+      || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '').replace(/<[^>]+>/g, '').trim();
     const content = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)/i)?.[1]
       || html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)/i)?.[1] || source.topics.join(', ');
     const date = html.match(/(?:article:published_time|datePublished)["']?[^>]*content=["']([^"']+)/i)?.[1] || new Date().toISOString();
