@@ -441,6 +441,27 @@ async function run() {
         }
     });
 
+    // Persist Wave 1 source health so broken feeds are visible across runs.
+    const waveOneStartIndex = sources.length - waveOneSources.length;
+    const sourceHealthRows = waveOneSources.map((source, index) => {
+        const result = sourceResults[waveOneStartIndex + index];
+        return {
+            source_name: source.name,
+            source_url: source.url,
+            status: result?.status === 'fulfilled' ? 'success' : 'error',
+            item_count: result?.status === 'fulfilled' ? result.value.length : 0,
+            error_message: result?.status === 'rejected'
+                ? String(result.reason?.message || result.reason).slice(0, 1000)
+                : null
+        };
+    });
+    const { error: healthLogError } = await supabase
+        .from('source_fetch_logs')
+        .insert(sourceHealthRows);
+    if (healthLogError) {
+        console.warn('Source health log was not saved. Apply migrations/003_source_fetch_logs.sql:', healthLogError.message);
+    }
+
     console.log(`🔍 Found ${allDrafts.length} potential items. Deduplicating...`);
     const finalizedItems = [];
 
