@@ -20,7 +20,7 @@ function decodeXml(value = '') {
 }
 
 function tag(block, name) {
-  const match = block.match(new RegExp('<(?:[\w-]+:)?' + name + '(?:\s[^>]*)?>([\s\S]*?)</(?:[\w-]+:)?' + name + '>', 'i'));
+  const match = block.match(new RegExp('<' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + name + '>', 'i'));
   return match ? decodeXml(match[1].replace(/<[^>]+>/g, ' ')) : '';
 }
 
