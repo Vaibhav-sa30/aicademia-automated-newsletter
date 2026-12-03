@@ -15,6 +15,13 @@ const transporter = nodemailer.createTransport({
 
 export default async function handler(req, res) {
     try {
+        if (!supabaseUrl || !supabaseKey) {
+            throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.');
+        }
+        if (!process.env.SENDER_EMAIL || !process.env.SENDER_PASSWORD) {
+            throw new Error('Missing SENDER_EMAIL or SENDER_PASSWORD. Gmail SMTP requires a Google App Password.');
+        }
+
         // 1. Fetch Subscribers
         const { data: subscribers, error: subError } = await supabase
             .from('subscribers')
@@ -36,15 +43,21 @@ export default async function handler(req, res) {
         const currentDispatch = (editionCount || 0) + 1;
         const dispatchTag = `Dispatch #${String(currentDispatch).padStart(3, '0')}`;
 
-        // 3. Fetch "This Week" (Draft items)
+        // 3. Only include recently curated drafts; do not drain months of backlog.
+        const freshnessCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
         const { data: thisWeekItems, error: weekError } = await supabase
             .from('news_items')
             .select('*')
             .eq('status', 'draft')
+            .gte('created_at', freshnessCutoff)
             .order('quality_score', { ascending: false })
             .limit(10);
 
         if (weekError) throw weekError;
+        if (!thisWeekItems || thisWeekItems.length === 0) {
+            console.log('Newsletter skipped: no fresh draft items in the last 7 days.');
+            return res.status(200).json({ message: 'No fresh research items. No email sent.' });
+        }
 
         // 4. Fetch "Interesting Reads" (Prefer Articles/Blogs from history)
         // First try to fetch published articles/blogs directly using type and domain filters
@@ -195,31 +208,46 @@ export default async function handler(req, res) {
             });
         });
 
-        await Promise.all(emailPromises);
+        const deliveryResults = await Promise.allSettled(emailPromises);
+        const failedDeliveries = deliveryResults.filter(result => result.status === 'rejected');
+        if (failedDeliveries.length > 0) {
+            failedDeliveries.forEach((result, index) => {
+                console.error(`Email delivery failed (subscriber index ${index}):`, result.reason?.message || result.reason);
+            });
+            throw new Error(`Email delivery incomplete: ${failedDeliveries.length} of ${subscribers.length} sends failed. Drafts were left unarchived for retry.`);
+        }
 
         // 6. Archive the edition and mark items as published
         if (newsletterContent.thisWeek.length > 0) {
             const itemIds = newsletterContent.thisWeek.map(item => item.id);
 
             // Log to archives
-            await supabase
+            const { error: archiveError } = await supabase
                 .from('editions')
                 .insert({
                     edition_number: currentDispatch,
                     title: newsletterContent.thisWeek[0].title,
                     content: [...newsletterContent.thisWeek, ...newsletterContent.interestingReads]
                 });
+            if (archiveError) throw new Error(`Edition archive failed after delivery: ${archiveError.message}`);
 
-            // Mark papers as published
-            await supabase
+            // Mark papers as published only after every subscriber was sent the edition.
+            const { error: publishError } = await supabase
                 .from('news_items')
                 .update({ status: 'published' })
                 .in('id', itemIds);
+            if (publishError) throw new Error(`Could not mark emailed items as published: ${publishError.message}`);
         }
 
         return res.status(200).json({ message: `Newsletter sent to ${subscribers.length} subscribers. (${dispatchTag} archived)` });
     } catch (error) {
-        console.error('Newsletter cron error:', error);
-        return res.status(500).json({ error: 'Failed to send newsletter.' });
+        console.error('Newsletter cron error:', error.message || error);
+        const isAuthError = error.code === 'EAUTH' || error.responseCode === 534 || /Invalid login|WebLoginRequired/i.test(error.message || '');
+        return res.status(isAuthError ? 503 : 500).json({
+            error: isAuthError
+                ? 'Gmail rejected SMTP authentication. Update SENDER_PASSWORD in Vercel with a valid Google App Password.'
+                : 'Failed to send newsletter.',
+            detail: error.message || 'Unknown error'
+        });
     }
 }
