@@ -151,6 +151,7 @@ export default async function handler(req, res) {
             date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
             thisWeek: thisWeekItems.map(item => ({
                 topic: item.topic || 'Research',
+                source: item.source_name || '',
                 title: item.title,
                 excerpt: cleanText(item.summary),
                 url: item.url,
@@ -158,6 +159,7 @@ export default async function handler(req, res) {
             })),
             interestingReads: interestingReads.map(item => ({
                 topic: item.topic || 'Archive',
+                source: item.source_name || '',
                 title: item.title,
                 excerpt: cleanText(item.summary),
                 url: item.url
@@ -178,7 +180,7 @@ export default async function handler(req, res) {
           <h4 style="color: #00f2ff; text-transform: uppercase; letter-spacing: 2px; font-size: 14px; margin-top: 30px;">TODAY</h4>
           ${newsletterContent.thisWeek.length > 0 ? newsletterContent.thisWeek.map(item => `
             <div style="margin-bottom: 20px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);">
-              <span style="color: #00f2ff; font-weight: bold; font-size: 11px; text-transform: uppercase;">${item.topic}</span>
+              <span style="color: #00f2ff; font-weight: bold; font-size: 11px; text-transform: uppercase;">${item.topic}</span><span style="color: #a0a0a5; font-size: 11px; margin-left: 8px;">${item.source}</span>
               <h3 style="margin: 10px 0; color: #ffffff; font-size: 18px;">${item.title}</h3>
               <p style="color: #a0a0a5; font-size: 14px; line-height: 1.5;">${item.excerpt}</p>
               <a href="${item.url}" style="color: #00f2ff; text-decoration: none; font-size: 12px; font-weight: bold;">Read Paper →</a>
@@ -188,7 +190,7 @@ export default async function handler(req, res) {
           <h4 style="color: #a0a0a5; text-transform: uppercase; letter-spacing: 2px; font-size: 14px; margin-top: 40px;">INTERESTING READS</h4>
           ${newsletterContent.interestingReads.map(item => `
             <div style="margin-bottom: 20px; padding: 15px; border-left: 3px solid #00f2ff; background: rgba(255,255,255,0.01);">
-              <h3 style="margin: 0; color: #ffffff; font-size: 16px;">${item.title}</h3>
+              <div style="color: #a0a0a5; font-size: 10px; text-transform: uppercase; letter-spacing: 1px;">${item.source || item.topic}</div><h3 style="margin: 4px 0 0; color: #ffffff; font-size: 16px;">${item.title}</h3>
               <p style="color: #a0a0a5; font-size: 13px; margin: 5px 0;">${item.excerpt.substring(0, 100)}...</p>
               <a href="${item.url}" style="color: #00f2ff; text-decoration: none; font-size: 11px;">View →</a>
             </div>
